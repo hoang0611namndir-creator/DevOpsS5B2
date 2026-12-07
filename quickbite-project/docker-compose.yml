@@ -1,0 +1,76 @@
+# QuickBite backend cluster - 4 Spring Boot services.
+# The database is NOT part of this file: it runs on its own (container "quickbite-db")
+# and owns the network "quickbite-net". This file only JOINS that network.
+#
+# Start order:
+#   1. cd ../quickbite-db && docker compose up -d      (creates quickbite-net + DB)
+#   2. cd ../quickbite-project && docker compose up -d
+
+services:
+  quickbite-user:
+    image: quickbite-user-service:latest
+    build: ./user-service
+    container_name: quickbite-user
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://quickbite-db:5432/quickbite_user_db
+      SPRING_DATASOURCE_USERNAME: quickbite_user
+      SPRING_DATASOURCE_PASSWORD: quickbite_user
+    networks:
+      - quickbite-net
+    restart: unless-stopped
+
+  quickbite-restaurant:
+    image: quickbite-restaurant-service:latest
+    build: ./restaurant-service
+    container_name: quickbite-restaurant
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://quickbite-db:5432/quickbite_restaurant_db
+      SPRING_DATASOURCE_USERNAME: quickbite_restaurant
+      SPRING_DATASOURCE_PASSWORD: quickbite_restaurant
+    networks:
+      - quickbite-net
+    restart: unless-stopped
+
+  quickbite-order:
+    image: quickbite-order-service:latest
+    build: ./order-service
+    container_name: quickbite-order
+    ports:
+      - "8083:8083"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://quickbite-db:5432/quickbite_order_db
+      SPRING_DATASOURCE_USERNAME: quickbite_order
+      SPRING_DATASOURCE_PASSWORD: quickbite_order
+      # other services are reached by their compose service name on quickbite-net
+      USER_SERVICE_URL: http://quickbite-user:8081
+      RESTAURANT_SERVICE_URL: http://quickbite-restaurant:8082
+      NOTIFICATION_SERVICE_URL: http://quickbite-notification:8084
+    depends_on:
+      - quickbite-user
+      - quickbite-restaurant
+      - quickbite-notification
+    networks:
+      - quickbite-net
+    restart: unless-stopped
+
+  quickbite-notification:
+    image: quickbite-notification-service:latest
+    build: ./notification-service
+    container_name: quickbite-notification
+    ports:
+      - "8084:8084"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://quickbite-db:5432/quickbite_notification_db
+      SPRING_DATASOURCE_USERNAME: quickbite_notification
+      SPRING_DATASOURCE_PASSWORD: quickbite_notification
+    networks:
+      - quickbite-net
+    restart: unless-stopped
+
+networks:
+  quickbite-net:
+    external: true        # reuse the network created by the standalone DB stack
